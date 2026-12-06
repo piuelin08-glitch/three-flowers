@@ -233,7 +233,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 #login .lwait{font-size:13px;color:#7a7268;letter-spacing:.2em}
 .dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
 .dnote{font-size:11px;color:var(--mute);margin-bottom:4px}
-@media (display-mode: standalone){.printer{margin-top:28px}}
+html.standalone .printer{margin-top:34px}
 </style>
 </head>
 <body>
@@ -795,6 +795,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{const i=e.target;if((i.id==='camIn'||i.id==='libIn')&&i.files){const src=i.id==='camIn'?'cam':'lib';const fs=[...i.files];i.value='';fs.slice(0,src==='cam'?1:2).forEach(f=>addPhoto(f,src))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('viewer').classList.contains('open'))$('viewer').classList.remove('open');else if(form)close()}});
 try{window.__AV=AV}catch(e){}
+try{if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('standalone')}catch(e){}
 window.__setMe=w=>{me=w;try{localStorage.setItem('tf-me',w)}catch(e){}};
 window.__appInit=init;
 }
