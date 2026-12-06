@@ -149,9 +149,10 @@ input[type=date]{font-size:17px!important}
 .pseg button.on{background:var(--ink);color:var(--paper)}
 .pseg svg{width:20px;height:20px}
 .shares{margin-top:6px}
-.share .plus{flex:none;margin-left:6px;width:34px;height:34px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:700 18px/1 ui-monospace,monospace;cursor:pointer;padding:0}
+.share .plus,.share .pspace{flex:none;margin-left:0;width:34px;height:34px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:700 18px/1 ui-monospace,monospace;cursor:pointer;padding:0}
+.share .pspace{visibility:hidden;border-color:transparent}
 .expr{font-size:11px;color:var(--mute);text-align:right;margin:-2px 0 2px;min-height:0}.expr:empty{display:none}
-.auto{font-size:11px;color:var(--mute);text-align:right;margin-top:2px}
+.topline>div{position:relative}.auto{position:absolute;right:0;top:100%;font-size:11px;color:var(--mute);text-align:right;margin-top:2px;white-space:nowrap}.topline.has-auto{margin-bottom:22px}
 .tbd{font-size:10px;border:1px dashed #2a8073;color:#2a8073;background:#e4f3ef;padding:0 4px;margin-left:5px;white-space:nowrap}
 .share{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .share>span{flex:none;font-size:15px;line-height:1}
@@ -527,7 +528,7 @@ function drawForm(){
     $('sheet').innerHTML=h;return;
   }
   if(k==='fund')h+=`<div class="f topline"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">金額 AMOUNT（${c}）</label><input id="fAmt" class="num amtin" inputmode="decimal" value="${esc(r.amount)}" placeholder="0"></div></div>`;
-  else if(k==='personal')h+=`<div class="f topline"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${formTotal(r)||''}" placeholder="0" aria-label="總金額">${isMultiForm(r)?'<div class="auto">＝ 荷包擔當加總</div>':''}</div></div>`;
+  else if(k==='personal')h+=`<div class="f topline${isMultiForm(r)?' has-auto':''}"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${formTotal(r)||''}" placeholder="0" aria-label="總金額">${isMultiForm(r)?'<div class="auto">＝ 荷包擔當加總</div>':''}</div></div>`;
   else h+=`<div class="f"><label>日期</label><input id="fDate" type="date" value="${esc(r.date)}"></div>`;
   if(k==='fund')h+=`<div class="f"><label>項目</label><input id="fItem" value="${esc(r.item)}" placeholder="例如：晚餐燒肉"></div>`;
   if(k==='personal')h+=`<div class="f"><label>項目・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
@@ -539,7 +540,7 @@ function drawForm(){
     h+=`<div class="f"><label>入坑夥伴</label>${chips('part',PEOPLE,r.part,true)}
       ${r.part.length?`<div class="shares">${r.part.map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-cus="${p}" value="${esc(r.custom[p]??'')}" placeholder="0" aria-label="${p} 的金額">${multi?`<button type="button" class="plus" data-plus="${p}" aria-label="連加">＋</button>`:''}${p!==r.owner&&!isNew&&!mp?`<button type="button" class="st ${r.settled[p]?'on':''}" data-st="${p}">${r.settled[p]?'已結清':'未結清'}</button>`:''}</div>${multi?`<div class="expr" data-expr="${p}">${exprHint(r.custom[p])}</div>`:''}`).join('')}</div>`:''}
 </div>`;
-    if(multi)h+=`<div class="f"><label>荷包擔當</label><div class="shares">${payersOf(r).map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-paid="${p}" value="${esc(r.paidIn[p]??'')}" placeholder="0" aria-label="${p} 付了多少"></div>`).join('')}</div></div>`;
+    if(multi)h+=`<div class="f"><label>荷包擔當</label><div class="shares">${payersOf(r).map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-paid="${p}" value="${esc(r.paidIn[p]??'')}" placeholder="0" aria-label="${p} 付了多少"><span class="pspace" aria-hidden="true"></span></div>`).join('')}</div></div>`;
   }
   if(k==='fund'||k==='personal')h+=`<div class="f"><label>收據照片</label><div class="photos">${r.photos.map((p,i)=>`<div class="ph"><img src="${esc(p.url)}" alt="收據 ${i+1}" data-view="${i}"><button type="button" class="rm" data-rm="${i}" aria-label="移除照片">×</button></div>`).join('')}${form.busy?'<div class="ph up">上傳中…</div>':''}${(()=>{const n=k=>r.photos.filter(p=>(p.src||'lib')===k).length+(form.busyK||[]).filter(x=>x===k).length;return (n('cam')<1?`<button type="button" class="addph" data-pick="cam">${SVG.cam}拍照</button>`:'')+(n('lib')<2?`<button type="button" class="addph" data-pick="lib">${SVG.img}新增照片</button>`:'')})()}</div>
     ${form.ocr?`<div class="hint ocr">${esc(form.ocr)}</div>`:''}
@@ -831,7 +832,8 @@ document.addEventListener('click',e=>{
       if(!now&&was){r.custom[r.owner]=numOut(before);r.paidIn={}}}
     else r[n]=v;
     drawForm();
-    if(n==='part'&&r.part.includes(v)){const i=document.querySelector(`[data-cus="${v}"]`);if(i)i.focus()}
+    if(n==='part'&&isMultiForm(r)){const ins=[...document.querySelectorAll('[data-paid]')];const i=ins.find(x=>!x.value.trim())||ins[0];if(i){i.focus();try{i.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}}}
+    else if(n==='part'&&r.part.includes(v)){const i=document.querySelector(`[data-cus="${v}"]`);if(i)i.focus()}
     return}
   if(t.dataset.cur){grab();const x=RATES.find(z=>z[0]===t.dataset.cur);form.r.currency=x[0];form.r.rate=x[2];drawForm();return}
   if(t.dataset.pay){grab();form.r.pay=t.dataset.pay;drawForm();return}
