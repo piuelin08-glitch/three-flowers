@@ -238,7 +238,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 #login .lmsg{margin-top:16px;font-size:13px;line-height:1.7;color:#b8433a;max-width:300px;min-height:1em}
 
 #login .lwait{font-size:13px;color:#7a7268;letter-spacing:.2em}
-.dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.who.trio{gap:12px;align-items:flex-end}.who.trio .tw{position:relative;display:block;flex:none;width:80px}.who.trio img{width:80px;height:80px;display:block}.who.trio .tw:nth-child(2) img{animation-delay:-1.1s}.who.trio .tw:nth-child(3) img{animation-delay:-2.2s}.who.trio .mk{position:absolute;right:-12px;top:-8px;pointer-events:none;animation:mkpop 1.6s ease-in-out infinite}@keyframes mkpop{0%,100%{opacity:.6;transform:scale(.85)}50%{opacity:1;transform:scale(1.05)}}\n.dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
 .dnote{font-size:11px;color:var(--mute);margin-bottom:4px}
 html.standalone .printer{display:none}html.standalone{background-color:#fffdf8}html.standalone body{min-height:100vh;padding-bottom:40px;box-sizing:border-box}html.standalone .wrap{padding:0}html.standalone .paper{box-shadow:none;padding-top:30px}
 </style>
@@ -445,9 +445,11 @@ function nowStr(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.
 function render(){
   const T0=curT();settings={currency:T0.currency||'JPY',rate:+T0.rate||0};
   $('tripBtn').innerHTML=`<span class="tl">TRIP</span><b>${SVG.plane}<span>${esc(T0.name)}</span><em>・${esc(T0.currency||'')}</em></b><span class="chg" aria-label="切換旅程">${SVG.down}</span>`;
-  $('who').className='who'+(me?' one':'');
+  if(window.FB&&me){const o=PEOPLE.filter(p=>p!==me),ord=[o[0],me,o[1]];$('who').className='who trio';
+    $('who').innerHTML=ord.map(p=>`<span class="tw">${av(p,'')}${p===me?'<svg class="mk" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 15 L15 2 L19 8 Z" fill="#f5c842"/><path d="M11 25 L26 13 L28 19.5 Z" fill="#f5c842"/></svg>':''}</span>`).join('')}
+  else{$('who').className='who'+(me?' one':'');
   $('who').innerHTML=me?`<button data-me="${me}" aria-label="換人（目前是 ${me}）">${av(me,'')}</button>`
-    :'<span class="im">I\'M</span>'+PEOPLE.map(p=>`<button data-me="${p}">${av(p,'')}<span>${p}</span></button>`).join('');
+    :'<span class="im">I\'M</span>'+PEOPLE.map(p=>`<button data-me="${p}">${av(p,'')}<span>${p}</span></button>`).join('');}
   $('shop').textContent=`${SHARED.shop||'三朵花旅行社'} ・ 統編 3FLOWERS`;
   const TR=tripRecs();
   $('rno').textContent='NO. '+pad(TR.length);$('rtime').textContent=nowStr();
@@ -532,7 +534,7 @@ function drawForm(){
   else if(k==='personal')h+=`<div class="f topline${isMultiForm(r)?' has-auto':''}"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${formTotal(r)||''}" placeholder="0" aria-label="總金額">${isMultiForm(r)?'<div class="auto">＝ 荷包擔當加總</div>':''}</div></div>`;
   else h+=`<div class="f"><label>日期</label><input id="fDate" type="date" value="${esc(r.date)}"></div>`;
   if(k==='fund')h+=`<div class="f"><label>項目</label><input id="fItem" value="${esc(r.item)}" placeholder="例如：晚餐燒肉"></div>`;
-  if(k==='personal')h+=`<div class="f"><label>項目・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
+  if(k==='personal')h+=`<div class="f"><label>明細・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
   if(k==='fund')h+=`<div class="f"><label>分類</label>${chips('cat',(r.cat&&!CATS.includes(r.cat))?[...CATS,r.cat]:CATS,r.cat)}</div>`;
   if(k==='deposit')h+=`<div class="f"><label>每人放入多少（${c}）</label><div class="trio">${PEOPLE.map(p=>`<div><label>${p}</label><input class="num" inputmode="decimal" data-dep="${p}" value="${esc(r.amounts[p])}"></div>`).join('')}</div>
     <button type="button" class="chip" id="sameDep" style="margin-top:8px">三人一樣</button></div>`;
