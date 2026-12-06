@@ -17,7 +17,7 @@
    COLOUR: thermal paper + black ink, one red accent; paper tint selectable
    TYPE: IBM Plex Mono for latin/numbers, Noto Sans TC for Chinese
    LAYOUT: one paper column; header scrolls away, tabs + totals stay frozen */
-:root{--page:#e3ddd3;--paper:#fffdf8;--ink:#2b2b2b;--mute:#7a7470;--line:#b9b2aa;--red:#b8433a;--soft:#fff3c4;
+:root{--page:#e3ddd3;--paper:#fffdf8;--ink:#2b2b2b;--mute:#7a7470;--line:#b9b2aa;--red:#b8433a;--fund:#4f6d6a;--soft:#fff3c4;
 --Piue:#d0709f;--Hsuan:#8f84d2;--Chi:#5d9fd0;color-scheme:light only}
 :root[data-theme=dark],:root[data-theme=light]{color-scheme:light only}
 html,body{background-color:#e3ddd3}
@@ -61,6 +61,12 @@ nav button.on{background:var(--ink);color:var(--paper)}
 .lbl{font-size:11px;color:var(--mute);letter-spacing:.04em;margin-top:10px}
 .big{font:700 clamp(34px,10vw,42px)/1.08 "IBM Plex Mono",monospace;letter-spacing:.01em}
 .big.low{color:var(--red)}
+body.t-fund nav #tFund.on{background:var(--fund);color:#fff}body.t-fund nav{border-color:var(--ink)}
+body.t-fund #hero .big:not(.low){color:var(--fund)}
+body.t-fund .fab .btn.main{background:var(--fund);border-color:var(--fund)}
+body.t-fund .fab .btn:not(.main){border-color:var(--fund);color:var(--fund)}
+body.t-fund .row.inc .amt{color:var(--fund)}
+body.t-fund .row:not(.inc) .ic{background:rgba(79,109,106,.13);height:20px;border-radius:2px}
 .kv{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin:2px 0}
 .kv span:first-child{display:flex;align-items:center;gap:5px}
 .kv svg{width:18px;height:18px}
@@ -85,6 +91,8 @@ nav button.on{background:var(--ink);color:var(--paper)}
 .wait{font-size:10px;border:1px solid var(--red);color:var(--red);padding:0 4px;margin-left:5px;white-space:nowrap}
 .row.cov{cursor:default}.row.cov .ic{font:700 12px "Noto Sans TC",sans-serif;color:var(--mute);border:1px dashed var(--line);border-radius:50%;height:20px;display:inline-flex;align-items:center;justify-content:center}
 .oi{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font:700 10px "Noto Sans TC",sans-serif;color:#fff}.oi.pay{background:var(--red)}.oi.get{background:#2a8073}
+.trip{border-top:1.5px dashed var(--line);margin-top:8px;padding-top:4px}.trip .rl{display:flex;align-items:baseline;font-size:14px;margin:3px 0}.trip .ld{flex:1;border-bottom:1.5px dotted var(--line);margin:0 8px}.trip b{font-family:'IBM Plex Mono',monospace;font-size:16px}
+.trip .fdc,.trip .fdc b{color:var(--fund)}.trip .tt{font-weight:700;background:#ece7dd;padding:6px 8px;margin:6px -8px}.trip .tt b{font-size:19px}.trip .sm{font-size:12px;color:var(--mute)}
 .oweR{color:var(--red)}.oweG{color:#2a8073}
 .sub2{display:flex;justify-content:space-between;font-size:12px;border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
 .tot{display:flex;justify-content:space-between;font-size:16px;font-weight:700;border-top:3px double var(--ink);border-bottom:3px double var(--ink);padding:5px 0;margin:14px 0 4px}
@@ -391,7 +399,8 @@ function myStats(){
   const TR=tripRecs().filter(r=>r.kind==='personal');
   const mine=TR.filter(r=>ownerOf(r)===me);
   const covered=TR.filter(r=>ownerOf(r)!==me&&(partOf(r).includes(me)||+paidOf(r)[me]>0));
-  let total=0;const pay={cash:0,card:0,coverOpen:0,getOpen:0};
+  const fundOut=tripRecs().filter(r=>r.kind==='fund').reduce((a,r)=>a+(+r.amount||0),0);
+  let total=0;const pay={cash:0,card:0,coverOpen:0,getOpen:0,fund:Math.round(fundOut/3)};
   const owedToMe={},iOwe={};
   for(const r of mine.concat(covered)){
     const pd=+paidOf(r)[me]||0;pay[r.pay||'cash']+=pd;
@@ -403,6 +412,7 @@ function myStats(){
   }
   const byD=(a,b)=>(a.r.date||'').localeCompare(b.r.date||'');
   for(const k in owedToMe)owedToMe[k].recs.sort(byD);for(const k in iOwe)iOwe[k].recs.sort(byD);
+  pay.dep=tripRecs().filter(r=>r.kind==='deposit').reduce((a,r)=>a+(+((r.amounts||{})[me])||0),0);
   return{mine,covered,total,pay,owedToMe,iOwe};
 }
 
@@ -454,7 +464,7 @@ function render(){
   const TR=tripRecs();
   $('rno').textContent='NO. '+pad(TR.length);$('rtime').textContent=nowStr();
   $('rcash').innerHTML=me?`<b class="n-${me}">${me}</b>`:'點上方頭像選自己';
-  $('tFund').className=tab==='fund'?'on':'';$('tPer').className=tab==='personal'?'on':'';
+  $('tFund').className=tab==='fund'?'on':'';$('tPer').className=tab==='personal'?'on':'';document.body.classList.toggle('t-fund',tab==='fund');
   const c=esc(settings.currency);
   if(tab==='fund'){
     const s=fundStats(),low=s.inSum>0&&s.left/s.inSum<(+SHARED.threshold||0)/100;
@@ -478,7 +488,10 @@ function render(){
     <div class="kv"><span>${SVG.cash}現金</span><span class="num">${fmt(s.pay.cash)}</span></div>
     <div class="kv"><span>${SVG.card}信用卡</span><span class="num">${fmt(s.pay.card)}</span></div>${s.pay.coverOpen?`
     <div class="kv"><span><span class="oi pay">還</span>TO PAY</span><span class="num oweR">${fmt(s.pay.coverOpen)}</span></div>`:''}${s.pay.getOpen?`
-    <div class="kv"><span><span class="oi get">收</span>TO GET</span><span class="num oweG">${fmt(s.pay.getOpen)}</span></div>`:''}`;
+    <div class="kv"><span><span class="oi get">收</span>TO GET</span><span class="num oweG">${fmt(s.pay.getOpen)}</span></div>`:''}${s.pay.fund||s.pay.dep?`
+    <div class="trip"><div class="rl fdc"><span>＋ 公費</span><span class="ld"></span><b>${fmt(s.pay.fund)}</b></div>
+    <div class="rl tt"><span>＝ TOTAL</span><span class="ld"></span><b>${fmt(r2(s.total+s.pay.fund))}</b></div>
+    ${s.pay.dep?`<div class="rl sm"><span>已入公費 ${fmt(s.pay.dep)}・${s.pay.dep-s.pay.fund>=0?'可退 '+fmt(r2(s.pay.dep-s.pay.fund)):'需補 '+fmt(r2(s.pay.fund-s.pay.dep))}</span></div>`:''}</div>`:''}`;
   const ow=Object.keys(s.owedToMe),io=Object.keys(s.iOwe);
   let h='';
   if(ow.length||io.length){
@@ -534,7 +547,7 @@ function drawForm(){
   else if(k==='personal')h+=`<div class="f topline${isMultiForm(r)?' has-auto':''}"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${formTotal(r)||''}" placeholder="0" aria-label="總金額">${isMultiForm(r)?'<div class="auto">＝ 荷包擔當加總</div>':''}</div></div>`;
   else h+=`<div class="f"><label>日期</label><input id="fDate" type="date" value="${esc(r.date)}"></div>`;
   if(k==='fund')h+=`<div class="f"><label>項目</label><input id="fItem" value="${esc(r.item)}" placeholder="例如：晚餐燒肉"></div>`;
-  if(k==='personal')h+=`<div class="f"><label>明細・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
+  if(k==='personal')h+=`<div class="f"><label>品項・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
   if(k==='fund')h+=`<div class="f"><label>分類</label>${chips('cat',(r.cat&&!CATS.includes(r.cat))?[...CATS,r.cat]:CATS,r.cat)}</div>`;
   if(k==='deposit')h+=`<div class="f"><label>每人放入多少（${c}）</label><div class="trio">${PEOPLE.map(p=>`<div><label>${p}</label><input class="num" inputmode="decimal" data-dep="${p}" value="${esc(r.amounts[p])}"></div>`).join('')}</div>
     <button type="button" class="chip" id="sameDep" style="margin-top:8px">三人一樣</button></div>`;
