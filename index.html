@@ -226,10 +226,10 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 #login .lav{display:flex;gap:10px;margin-bottom:18px}#login .lav img{width:76px;height:76px;object-fit:contain;animation:sway 3.4s ease-in-out infinite;transform-origin:50% 85%;filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)}#login .lav img:nth-child(2){animation-delay:-1.1s}#login .lav img:nth-child(3){animation-delay:-2.2s}
 #login h1{font:700 30px "Courier Prime","Courier New",monospace;letter-spacing:.12em;margin:0}
 #login p{font-size:13px;color:#7a7268;margin:6px 0 26px;letter-spacing:.1em}
-#login button{border:0;background:#b8433a;color:#fff;font:700 16px "Noto Sans TC",sans-serif;padding:14px 26px;min-width:240px;cursor:pointer}
+#login button{display:flex;align-items:center;border:1px solid #202124;background:#202124;color:#fff;font:500 16px "Noto Sans TC",sans-serif;padding:2px;width:270px;height:46px;border-radius:5px;cursor:pointer}#login .gl{flex:none;width:40px;height:40px;background:#fff;border-radius:3px;display:flex;align-items:center;justify-content:center}#login .gt{flex:1;text-align:center;letter-spacing:.04em;padding-right:10px}
 #login button[hidden]{display:none}
 #login .lmsg{margin-top:16px;font-size:13px;line-height:1.7;color:#b8433a;max-width:300px;min-height:1em}
-#lalt[hidden]{display:none}#lalt{margin-top:14px;font-size:12px;color:#7a7268}
+
 #login .lwait{font-size:13px;color:#7a7268;letter-spacing:.2em}
 .dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
 .dnote{font-size:11px;color:var(--mute);margin-bottom:4px}
@@ -253,7 +253,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 <div class="sheetbg" id="bg"><div class="sheetwrap"><div class="sheet" id="sheet"></div></div></div>
 <div class="viewer" id="viewer" aria-label="點一下關閉"></div>
 <div id="login"><div class="lav" id="lav"></div><h1>THREE FLOWERS</h1><p>三姊妹旅行帳</p>
-<div class="lwait" id="lwait">載入中…</div><button id="lbtn" hidden>用 Google 帳號登入</button><a id="lalt" href="#" hidden>登入不了？換另一種方式</a><div class="lmsg" id="lmsg"></div></div>
+<div class="lwait" id="lwait">載入中…</div><button id="lbtn" hidden><span class="gl"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span><span class="gt">使用 Google 帳戶登入</span></button><div class="lmsg" id="lmsg"></div></div>
 <script>
 {
 const PEOPLE=['Piue','Hsuan','Chi'];
@@ -819,13 +819,12 @@ const DB={doc:p=>wrap(doc(fs,p)),collection:p=>({doc:id=>wrap(doc(fs,p,String(id
 const REDIR=location.origin+location.pathname.replace(/index\.html$/,'');
 const goGoogle=()=>{const n=Math.random().toString(36).slice(2)+Date.now();try{sessionStorage.setItem('tf-nonce',n)}catch(e){}
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GCLIENT,redirect_uri:REDIR,response_type:'id_token',scope:'openid email profile',nonce:n,prompt:'select_account'})};
-const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;if(msg!==undefined||!$('lmsg').textContent)$('lmsg').textContent=msg||'';$('lbtn').hidden=false;$('lalt').hidden=!GCLIENT};
+const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;if(msg!==undefined||!$('lmsg').textContent)$('lmsg').textContent=msg||'';$('lbtn').hidden=false};
 // coming back from Google with an id_token in the address
 const hp=new URLSearchParams(location.hash.slice(1));
 if(hp.get('id_token')||hp.get('error')){history.replaceState(null,'',REDIR);
   if(hp.get('id_token')){$('lmsg').textContent='登入中…';signInWithCredential(auth,GoogleAuthProvider.credential(hp.get('id_token'))).then(()=>{$('lmsg').textContent=''}).catch(e=>{$('lmsg').textContent='登入失敗：'+(e.code||e.message)})}
   else $('lmsg').textContent='登入失敗：'+hp.get('error');}
-$('lalt').onclick=async e=>{e.preventDefault();$('lmsg').textContent='';try{await signInWithPopup(auth,provider)}catch(e){if(e.code==='auth/popup-blocked')$('lmsg').textContent='登入視窗被擋住了：請到 iPhone 設定 → App → Safari，關掉「阻擋彈出式視窗」再試一次。';else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')$('lmsg').textContent='登入失敗：'+(e.code||e.message)}};
 const MSG={'auth/unauthorized-domain':'這個網址還沒加進 Firebase 的「授權網域」。','auth/network-request-failed':'網路連不上，請確認網路後再試一次。'};
 $('lbtn').onclick=async()=>{if(GCLIENT){goGoogle();return}
   $('lmsg').textContent='';
