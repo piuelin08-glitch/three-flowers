@@ -701,11 +701,12 @@ async function deleteTripPhotos(id){
   }
 }
 function exportTSV(tid){
-  const H=['日期','類型','項目','分類／付款方式','付款人','金額','Piue','Hsuan','Chi','已結清'];
-  const rows=(tid?recs.filter(x=>recTrip(x)===tid):tripRecs()).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0)).map(r=>{
-    if(r.kind==='deposit')return [r.date,'入公費',r.note||'入公費','','三人',PEOPLE.reduce((s,p)=>s+(+r.amounts[p]||0),0),...PEOPLE.map(p=>+r.amounts[p]||0),''];
-    if(r.kind==='fund')return [r.date,'公費支出',r.item,r.cat||'','公費',r.amount,'','','',''];
-    return [r.date,'個人帳',r.item,PAYN[r.pay||'cash'],ownerOf(r),r.amount,...PEOPLE.map(p=>(r.shares||{})[p]||''),isPending(r)?'待分帳':debts(r).filter(d=>isSet(r,d)).map(d=>d.from+'→'+d.to).join('、')];
+  const ord=[me,...PEOPLE.filter(p=>p!==me)].filter(Boolean);
+  const H=['日期','類型','品項','分類／付款方式','總金額',...ord];
+  const mineRel=r=>r.kind==='personal'&&(ownerOf(r)===me||partOf(r).includes(me)||+paidOf(r)[me]>0);
+  const rows=(tid?recs.filter(x=>recTrip(x)===tid):tripRecs()).filter(r=>r.kind==='fund'||mineRel(r)).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0)).map(r=>{
+    if(r.kind==='fund'){const each=Math.round((+r.amount||0)/3);return [r.date,'公費',r.item,r.cat||'',r.amount,...ord.map(()=>each)]}
+    return [r.date,'個人',r.item,PAYN[r.pay||'cash'],r.amount,...ord.map(p=>shareOf(r,p)||'')];
   });
   return [H,...rows].map(r=>r.map(x=>String(x??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
 }
