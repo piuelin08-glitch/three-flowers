@@ -178,7 +178,7 @@ input[type=date]{font-size:17px!important}
 #err:empty{display:none}
 .sheet h3{margin-top:0}
 #fSave{background:var(--red);border-color:var(--red);color:#fff}
-.btn.red{background:transparent;color:var(--red);border-color:var(--red)}
+.btn.red{background:transparent;color:var(--red);border-color:var(--red)}.btn.red.sure{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tlist{margin:6px 0 12px}
 .fold{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-top:1.5px dashed var(--line);border-bottom:1.5px dashed var(--line);background:transparent;color:var(--mute);font:700 13px "Noto Sans TC",sans-serif;padding:12px 2px;cursor:pointer;margin-top:6px}
 .fold .fc{font-size:12px}
@@ -845,7 +845,7 @@ document.addEventListener('click',e=>{
   if(t.id==='sameDep'){const f=[...document.querySelectorAll('[data-dep]')].find(i=>i.value.trim());if(f)document.querySelectorAll('[data-dep]').forEach(i=>i.value=f.value);return}
   if(t.id==='fSave')save();
   if(t.id==='fCancel')close();
-  if(t.id==='fDel'){if(t.dataset.sure){delRec(form.r.id);close()}else{t.dataset.sure=1;t.textContent='確定刪除？'}}
+  if(t.id==='fDel'){if(t.dataset.sure){delRec(form.r.id);close()}else{t.dataset.sure=1;t.textContent='確定刪除';t.classList.add('sure')}}
 });
 document.addEventListener('input',e=>{
   if(!form)return;const t=e.target;
