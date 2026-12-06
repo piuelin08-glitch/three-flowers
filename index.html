@@ -4,6 +4,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Three Flowers"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<script src="https://accounts.google.com/gsi/client" async></script>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -229,6 +230,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 #login button{border:0;background:#b8433a;color:#fff;font:700 16px "Noto Sans TC",sans-serif;padding:14px 26px;min-width:240px;cursor:pointer}
 #login button[hidden]{display:none}
 #login .lmsg{margin-top:16px;font-size:13px;line-height:1.7;color:#b8433a;max-width:300px;min-height:1em}
+#gbtn{min-height:44px;display:flex;justify-content:center}#gbtn[hidden],#lalt[hidden]{display:none}#lalt{margin-top:14px;font-size:12px;color:#7a7268}
 #login .lwait{font-size:13px;color:#7a7268;letter-spacing:.2em}
 .dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
 .dnote{font-size:11px;color:var(--mute);margin-bottom:4px}
@@ -252,7 +254,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 <div class="sheetbg" id="bg"><div class="sheetwrap"><div class="sheet" id="sheet"></div></div></div>
 <div class="viewer" id="viewer" aria-label="點一下關閉"></div>
 <div id="login"><div class="lav" id="lav"></div><h1>THREE FLOWERS</h1><p>三姊妹旅行帳</p>
-<div class="lwait" id="lwait">載入中…</div><button id="lbtn" hidden>用 Google 帳號登入</button><div class="lmsg" id="lmsg"></div></div>
+<div class="lwait" id="lwait">載入中…</div><div id="gbtn" hidden></div><button id="lbtn" hidden>用 Google 帳號登入</button><a id="lalt" href="#" hidden>登入不了？換另一種方式</a><div class="lmsg" id="lmsg"></div></div>
 <script>
 {
 const PEOPLE=['Piue','Hsuan','Chi'];
@@ -799,10 +801,11 @@ window.__appInit=init;
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,signOut,signInWithCredential} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,setDoc,deleteDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const CONFIG={apiKey:"AIzaSyBpcBJLW5XnD6TSlvvGi24Ohb3fDV1tKMs",authDomain:"three-flowers-1dc9e.firebaseapp.com",projectId:"three-flowers-1dc9e",storageBucket:"three-flowers-1dc9e.firebasestorage.app",messagingSenderId:"418174795776",appId:"1:418174795776:web:e93b6bc4fa58cbd7f658e5"};
 const MEMBERS={"piuelin08@gmail.com":"Piue","yihsuan573@gmail.com":"Hsuan","chi520525@gmail.com":"Chi"};
+const GCLIENT='418174795776-23geli6ffgfh0nutr1ome1e95r6isvlm.apps.googleusercontent.com';
 const $=id=>document.getElementById(id);
 try{$('lav').innerHTML=['Piue','Hsuan','Chi'].map(p=>`<img src="${window.__AV[p]}" alt="${p}">`).join('')}catch(e){}
 const app=initializeApp(CONFIG),auth=getAuth(app),provider=new GoogleAuthProvider();
@@ -814,14 +817,21 @@ catch(e){fs=initializeFirestore(app,{ignoreUndefinedProperties:true})}
 const quick=p=>{p.catch(e=>{console.error(e);const st=$('status');if(st)st.textContent='同步失敗（'+(e.code||e.message)+'），請重新整理'});return Promise.race([p,new Promise(r=>setTimeout(r,1200))])};
 const wrap=ref=>({set:d=>quick(setDoc(ref,JSON.parse(JSON.stringify(d)))),delete:()=>quick(deleteDoc(ref)),get:()=>getDoc(ref),onSnapshot:(ok,no)=>onSnapshot(ref,ok,no)});
 const DB={doc:p=>wrap(doc(fs,p)),collection:p=>({doc:id=>wrap(doc(fs,p,String(id))),onSnapshot:(ok,no)=>onSnapshot(collection(fs,p),ok,no)})};
-const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;$('lbtn').hidden=false;$('lmsg').textContent=msg||''};
+let gisDone=false;
+const gis=()=>{if(gisDone)return;if(!(window.google&&google.accounts&&google.accounts.id)){setTimeout(gis,200);return}gisDone=true;
+  google.accounts.id.initialize({client_id:GCLIENT,itp_support:true,auto_select:false,callback:async r=>{$('lmsg').textContent='登入中…';
+    try{await signInWithCredential(auth,GoogleAuthProvider.credential(r.credential))}catch(e){$('lmsg').textContent='登入失敗：'+(e.code||e.message)}}});
+  google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'signin_with',locale:'zh-TW',width:260})};
+const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;$('lmsg').textContent=msg||'';
+  if(GCLIENT){$('gbtn').hidden=false;$('lalt').hidden=false;$('lbtn').hidden=true;gis()}else $('lbtn').hidden=false};
+$('lalt').onclick=e=>{e.preventDefault();$('lalt').hidden=true;$('lbtn').hidden=false};
 const MSG={'auth/unauthorized-domain':'這個網址還沒加進 Firebase 的「授權網域」。','auth/network-request-failed':'網路連不上，請確認網路後再試一次。'};
 $('lbtn').onclick=async()=>{
   $('lmsg').textContent='';
   try{await signInWithPopup(auth,provider)}
   catch(e){
     if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
-    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){try{await signInWithRedirect(auth,provider);return}catch(e2){e=e2}}
+    if(e.code==='auth/popup-blocked'){$('lmsg').textContent='登入視窗被擋住了：請到 iPhone 設定 → App → Safari，關掉「阻擋彈出式視窗」再試一次。';return}
     $('lmsg').textContent=MSG[e.code]||('登入失敗：'+(e.code||e.message));
   }
 };
@@ -833,7 +843,7 @@ onAuthStateChanged(auth,u=>{
   if(!who){signOut(auth);show('「'+email+'」不在 Three Flowers 的名單裡，請換成你們三個人的 Google 帳號登入。');return}
   $('login').style.display='none';
   if(started)return;started=true;
-  window.FB={email,who,signOut:()=>signOut(auth)};
+  window.FB={email,who,signOut:()=>{try{google.accounts.id.disableAutoSelect()}catch(e){}return signOut(auth)}};
   window.__setMe(who);
   window.claude={use:async n=>n==='db'?DB:n==='user'?{id:async()=>u.uid}:null};
   window.__appInit();
