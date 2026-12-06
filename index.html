@@ -4,7 +4,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Three Flowers"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
-<script src="https://accounts.google.com/gsi/client" async></script>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -230,7 +229,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 #login button{border:0;background:#b8433a;color:#fff;font:700 16px "Noto Sans TC",sans-serif;padding:14px 26px;min-width:240px;cursor:pointer}
 #login button[hidden]{display:none}
 #login .lmsg{margin-top:16px;font-size:13px;line-height:1.7;color:#b8433a;max-width:300px;min-height:1em}
-#gbtn{min-height:44px;display:flex;justify-content:center}#gbtn[hidden],#lalt[hidden]{display:none}#lalt{margin-top:14px;font-size:12px;color:#7a7268}
+#lalt[hidden]{display:none}#lalt{margin-top:14px;font-size:12px;color:#7a7268}
 #login .lwait{font-size:13px;color:#7a7268;letter-spacing:.2em}
 .dbar{height:8px;border:1.5px solid var(--ink);margin:6px 0 4px;position:relative}.dbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
 .dnote{font-size:11px;color:var(--mute);margin-bottom:4px}
@@ -254,7 +253,7 @@ input.inl{width:120px;text-align:right;min-height:36px;padding:2px 0}
 <div class="sheetbg" id="bg"><div class="sheetwrap"><div class="sheet" id="sheet"></div></div></div>
 <div class="viewer" id="viewer" aria-label="點一下關閉"></div>
 <div id="login"><div class="lav" id="lav"></div><h1>THREE FLOWERS</h1><p>三姊妹旅行帳</p>
-<div class="lwait" id="lwait">載入中…</div><div id="gbtn" hidden></div><button id="lbtn" hidden>用 Google 帳號登入</button><a id="lalt" href="#" hidden>登入不了？換另一種方式</a><div class="lmsg" id="lmsg"></div></div>
+<div class="lwait" id="lwait">載入中…</div><button id="lbtn" hidden>用 Google 帳號登入</button><a id="lalt" href="#" hidden>登入不了？換另一種方式</a><div class="lmsg" id="lmsg"></div></div>
 <script>
 {
 const PEOPLE=['Piue','Hsuan','Chi'];
@@ -817,16 +816,18 @@ catch(e){fs=initializeFirestore(app,{ignoreUndefinedProperties:true})}
 const quick=p=>{p.catch(e=>{console.error(e);const st=$('status');if(st)st.textContent='同步失敗（'+(e.code||e.message)+'），請重新整理'});return Promise.race([p,new Promise(r=>setTimeout(r,1200))])};
 const wrap=ref=>({set:d=>quick(setDoc(ref,JSON.parse(JSON.stringify(d)))),delete:()=>quick(deleteDoc(ref)),get:()=>getDoc(ref),onSnapshot:(ok,no)=>onSnapshot(ref,ok,no)});
 const DB={doc:p=>wrap(doc(fs,p)),collection:p=>({doc:id=>wrap(doc(fs,p,String(id))),onSnapshot:(ok,no)=>onSnapshot(collection(fs,p),ok,no)})};
-let gisDone=false;
-const gis=()=>{if(gisDone)return;if(!(window.google&&google.accounts&&google.accounts.id)){setTimeout(gis,200);return}gisDone=true;
-  google.accounts.id.initialize({client_id:GCLIENT,itp_support:true,auto_select:false,callback:async r=>{$('lmsg').textContent='登入中…';
-    try{await signInWithCredential(auth,GoogleAuthProvider.credential(r.credential))}catch(e){$('lmsg').textContent='登入失敗：'+(e.code||e.message)}}});
-  google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'signin_with',locale:'zh-TW',width:260})};
-const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;$('lmsg').textContent=msg||'';
-  if(GCLIENT){$('gbtn').hidden=false;$('lalt').hidden=false;$('lbtn').hidden=true;gis()}else $('lbtn').hidden=false};
-$('lalt').onclick=e=>{e.preventDefault();$('lalt').hidden=true;$('lbtn').hidden=false};
+const REDIR=location.origin+location.pathname.replace(/index\.html$/,'');
+const goGoogle=()=>{const n=Math.random().toString(36).slice(2)+Date.now();try{sessionStorage.setItem('tf-nonce',n)}catch(e){}
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GCLIENT,redirect_uri:REDIR,response_type:'id_token',scope:'openid email profile',nonce:n,prompt:'select_account'})};
+const show=(msg)=>{$('login').style.display='flex';$('lwait').hidden=true;if(msg!==undefined||!$('lmsg').textContent)$('lmsg').textContent=msg||'';$('lbtn').hidden=false;$('lalt').hidden=!GCLIENT};
+// coming back from Google with an id_token in the address
+const hp=new URLSearchParams(location.hash.slice(1));
+if(hp.get('id_token')||hp.get('error')){history.replaceState(null,'',REDIR);
+  if(hp.get('id_token')){$('lmsg').textContent='登入中…';signInWithCredential(auth,GoogleAuthProvider.credential(hp.get('id_token'))).then(()=>{$('lmsg').textContent=''}).catch(e=>{$('lmsg').textContent='登入失敗：'+(e.code||e.message)})}
+  else $('lmsg').textContent='登入失敗：'+hp.get('error');}
+$('lalt').onclick=async e=>{e.preventDefault();$('lmsg').textContent='';try{await signInWithPopup(auth,provider)}catch(e){if(e.code==='auth/popup-blocked')$('lmsg').textContent='登入視窗被擋住了：請到 iPhone 設定 → App → Safari，關掉「阻擋彈出式視窗」再試一次。';else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')$('lmsg').textContent='登入失敗：'+(e.code||e.message)}};
 const MSG={'auth/unauthorized-domain':'這個網址還沒加進 Firebase 的「授權網域」。','auth/network-request-failed':'網路連不上，請確認網路後再試一次。'};
-$('lbtn').onclick=async()=>{
+$('lbtn').onclick=async()=>{if(GCLIENT){goGoogle();return}
   $('lmsg').textContent='';
   try{await signInWithPopup(auth,provider)}
   catch(e){
@@ -843,7 +844,7 @@ onAuthStateChanged(auth,u=>{
   if(!who){signOut(auth);show('「'+email+'」不在 Three Flowers 的名單裡，請換成你們三個人的 Google 帳號登入。');return}
   $('login').style.display='none';
   if(started)return;started=true;
-  window.FB={email,who,signOut:()=>{try{google.accounts.id.disableAutoSelect()}catch(e){}return signOut(auth)}};
+  window.FB={email,who,signOut:()=>signOut(auth)};
   window.__setMe(who);
   window.claude={use:async n=>n==='db'?DB:n==='user'?{id:async()=>u.uid}:null};
   window.__appInit();
