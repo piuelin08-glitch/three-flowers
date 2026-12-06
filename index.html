@@ -84,8 +84,8 @@ nav button.on{background:var(--ink);color:var(--paper)}
 .amt{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wait{font-size:10px;border:1px solid var(--red);color:var(--red);padding:0 4px;margin-left:5px;white-space:nowrap}
 .row.cov{cursor:default}.row.cov .ic{font:700 12px "Noto Sans TC",sans-serif;color:var(--mute);border:1px dashed var(--line);border-radius:50%;height:20px;display:inline-flex;align-items:center;justify-content:center}
-.covi{display:inline-flex;width:18px;height:18px;font:700 10px "Noto Sans TC",sans-serif;color:var(--mute);border:1px dashed var(--line);border-radius:50%;align-items:center;justify-content:center;vertical-align:-3px}
-.covn{margin-left:6px;font-size:10px;color:var(--red)}
+.oi{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font:700 10px "Noto Sans TC",sans-serif;color:#fff}.oi.pay{background:var(--red)}.oi.get{background:#2a8073}
+.oweR{color:var(--red)}.oweG{color:#2a8073}
 .sub2{display:flex;justify-content:space-between;font-size:12px;border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
 .tot{display:flex;justify-content:space-between;font-size:16px;font-weight:700;border-top:3px double var(--ink);border-bottom:3px double var(--ink);padding:5px 0;margin:14px 0 4px}
 .bar{height:40px;margin:16px auto 2px;width:74%;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 3px,var(--ink) 3px 4px,transparent 4px 7px,var(--ink) 7px 10px,transparent 10px 11px,var(--ink) 11px 12px,transparent 12px 15px)}
@@ -391,14 +391,14 @@ function myStats(){
   const TR=tripRecs().filter(r=>r.kind==='personal');
   const mine=TR.filter(r=>ownerOf(r)===me);
   const covered=TR.filter(r=>ownerOf(r)!==me&&(partOf(r).includes(me)||+paidOf(r)[me]>0));
-  let total=0;const pay={cash:0,card:0,cover:0,coverOpen:0};
+  let total=0;const pay={cash:0,card:0,coverOpen:0,getOpen:0};
   const owedToMe={},iOwe={};
   for(const r of mine.concat(covered)){
     const pd=+paidOf(r)[me]||0;pay[r.pay||'cash']+=pd;
     if(isPending(r))continue;
-    const sh=shareOf(r,me);total+=sh;pay.cover+=Math.max(0,r2(sh-pd));
+    total+=shareOf(r,me);
     for(const d of debts(r)){if(isSet(r,d))continue;
-      if(d.to===me){const g=owedToMe[d.from]=owedToMe[d.from]||{amt:0,n:0,recs:[]};g.amt=r2(g.amt+d.amt);g.n++;g.recs.push({r,d})}
+      if(d.to===me){const g=owedToMe[d.from]=owedToMe[d.from]||{amt:0,n:0,recs:[]};g.amt=r2(g.amt+d.amt);g.n++;g.recs.push({r,d});pay.getOpen=r2(pay.getOpen+d.amt)}
       if(d.from===me){const g=iOwe[d.to]=iOwe[d.to]||{amt:0,n:0,recs:[]};g.amt=r2(g.amt+d.amt);g.n++;g.recs.push({r,d});pay.coverOpen=r2(pay.coverOpen+d.amt)}}
   }
   const byD=(a,b)=>(a.r.date||'').localeCompare(b.r.date||'');
@@ -474,8 +474,9 @@ function render(){
     <div class="big">${fmt(s.total)}</div>
     <div class="kv"><span>≈ 台幣 TWD</span><span class="num">${twd(s.total).replace('≈ ','')||'—'}</span></div>
     <div class="kv"><span>${SVG.cash}現金</span><span class="num">${fmt(s.pay.cash)}</span></div>
-    <div class="kv"><span>${SVG.card}信用卡</span><span class="num">${fmt(s.pay.card)}</span></div>${s.pay.cover?`
-    <div class="kv"><span><span class="covi">代</span>被代墊${s.pay.coverOpen?`<small class="covn">未結 ${fmt(s.pay.coverOpen)}</small>`:''}</span><span class="num">${fmt(s.pay.cover)}</span></div>`:''}`;
+    <div class="kv"><span>${SVG.card}信用卡</span><span class="num">${fmt(s.pay.card)}</span></div>${s.pay.coverOpen?`
+    <div class="kv"><span><span class="oi pay">還</span>TO PAY</span><span class="num oweR">${fmt(s.pay.coverOpen)}</span></div>`:''}${s.pay.getOpen?`
+    <div class="kv"><span><span class="oi get">收</span>TO GET</span><span class="num oweG">${fmt(s.pay.getOpen)}</span></div>`:''}`;
   const ow=Object.keys(s.owedToMe),io=Object.keys(s.iOwe);
   let h='';
   if(ow.length||io.length){
