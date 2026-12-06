@@ -83,7 +83,9 @@ nav button.on{background:var(--ink);color:var(--paper)}
 .row .f{flex:1;border-bottom:1.5px dotted var(--line);transform:translateY(-5px);min-width:14px}
 .amt{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wait{font-size:10px;border:1px solid var(--red);color:var(--red);padding:0 4px;margin-left:5px;white-space:nowrap}
-.done{color:#1f8a5c;font-weight:700;margin-left:4px}
+.row.cov{cursor:default}.row.cov .ic{font:700 12px "Noto Sans TC",sans-serif;color:var(--mute);border:1px dashed var(--line);border-radius:50%;height:20px;display:inline-flex;align-items:center;justify-content:center}
+.covi{display:inline-flex;width:18px;height:18px;font:700 10px "Noto Sans TC",sans-serif;color:var(--mute);border:1px dashed var(--line);border-radius:50%;align-items:center;justify-content:center;vertical-align:-3px}
+.covn{margin-left:6px;font-size:10px;color:var(--red)}
 .sub2{display:flex;justify-content:space-between;font-size:12px;border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
 .tot{display:flex;justify-content:space-between;font-size:16px;font-weight:700;border-top:3px double var(--ink);border-bottom:3px double var(--ink);padding:5px 0;margin:14px 0 4px}
 .bar{height:40px;margin:16px auto 2px;width:74%;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 3px,var(--ink) 3px 4px,transparent 4px 7px,var(--ink) 7px 10px,transparent 10px 11px,var(--ink) 11px 12px,transparent 12px 15px)}
@@ -147,6 +149,10 @@ input[type=date]{font-size:17px!important}
 .pseg button.on{background:var(--ink);color:var(--paper)}
 .pseg svg{width:20px;height:20px}
 .shares{margin-top:6px}
+.share .plus{flex:none;margin-left:6px;width:34px;height:34px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:700 18px/1 ui-monospace,monospace;cursor:pointer;padding:0}
+.expr{font-size:11px;color:var(--mute);text-align:right;margin:-2px 0 2px;min-height:0}.expr:empty{display:none}
+.auto{font-size:11px;color:var(--mute);text-align:right;margin-top:2px}
+.tbd{font-size:10px;border:1px dashed #2a8073;color:#2a8073;background:#e4f3ef;padding:0 4px;margin-left:5px;white-space:nowrap}
 .share{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .share>span{flex:none;font-size:15px;line-height:1}
 .share .lead{flex:1;height:0;border-bottom:2px dotted var(--line)}
@@ -363,17 +369,40 @@ function fundStats(){
   }
   return{dep,inSum,out,left:inSum-out};
 }
-const others=r=>Object.keys(r.shares||{}).filter(p=>p!==ownerOf(r));
-const allSettled=r=>others(r).every(p=>(r.settled||{})[p]);
+const evalExpr=v=>String(v??'').replace(/,/g,'').split('+').reduce((a,x)=>a+(parseFloat(x)||0),0);
+const partOf=r=>(r.part&&r.part.length)?r.part:Object.keys(r.shares||{});
+const paidOf=r=>(r.paid&&Object.keys(r.paid).length)?r.paid:{[ownerOf(r)]:+r.amount||0};
+const multiPaid=r=>Object.keys(paidOf(r)).some(p=>p!==ownerOf(r));
+const shareOf=(r,p)=>+((r.shares||{})[p])||0;
+const isPending=r=>{const P=partOf(r),o=ownerOf(r);return P.some(p=>p!==o)&&P.some(p=>!(shareOf(r,p)>0))};
+const others=r=>partOf(r).filter(p=>p!==ownerOf(r));
+function debts(r){
+  if(isPending(r))return [];
+  const o=ownerOf(r),pd=paidOf(r),net={};
+  for(const p of PEOPLE)net[p]=r2((+pd[p]||0)-shareOf(r,p));
+  const cr=PEOPLE.filter(p=>net[p]>0.004).map(p=>({p,v:net[p]})),dr=PEOPLE.filter(p=>net[p]<-0.004).map(p=>({p,v:-net[p]}));
+  const out=[];
+  for(const d of dr)for(const c of cr){if(d.v<=0.004)break;if(c.v<=0.004)continue;const a=r2(Math.min(d.v,c.v));d.v=r2(d.v-a);c.v=r2(c.v-a);out.push({from:d.p,to:c.p,amt:a,key:c.p===o?d.p:d.p+'>'+c.p})}
+  return out;
+}
+const isSet=(r,d)=>!!(r.settled||{})[d.key];
 function myStats(){
-  const TR=tripRecs();const mine=TR.filter(r=>r.kind==='personal'&&ownerOf(r)===me);
-  let total=0;const pay={cash:0,card:0};
-  for(const r of mine){const v=+(r.shares||{})[me]||0;total+=v;pay[r.pay||'cash']+=v}
+  const TR=tripRecs().filter(r=>r.kind==='personal');
+  const mine=TR.filter(r=>ownerOf(r)===me);
+  const covered=TR.filter(r=>ownerOf(r)!==me&&(partOf(r).includes(me)||+paidOf(r)[me]>0));
+  let total=0;const pay={cash:0,card:0,cover:0,coverOpen:0};
   const owedToMe={},iOwe={};
-  for(const r of mine)for(const p of others(r))if(!(r.settled||{})[p]){const g=owedToMe[p]=owedToMe[p]||{amt:0,n:0,recs:[]};g.amt+=+r.shares[p];g.n++;g.recs.push(r)}
-  for(const r of TR)if(r.kind==='personal'&&ownerOf(r)!==me&&(r.shares||{})[me]&&!(r.settled||{})[me]){const o=ownerOf(r);const g=iOwe[o]=iOwe[o]||{amt:0,n:0,recs:[]};g.amt+=+r.shares[me];g.n++;g.recs.push(r)}
-  for(const k in owedToMe)owedToMe[k].recs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));for(const k in iOwe)iOwe[k].recs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  return{mine,total,pay,owedToMe,iOwe};
+  for(const r of mine.concat(covered)){
+    const pd=+paidOf(r)[me]||0;pay[r.pay||'cash']+=pd;
+    if(isPending(r))continue;
+    const sh=shareOf(r,me);total+=sh;pay.cover+=Math.max(0,r2(sh-pd));
+    for(const d of debts(r)){if(isSet(r,d))continue;
+      if(d.to===me){const g=owedToMe[d.from]=owedToMe[d.from]||{amt:0,n:0,recs:[]};g.amt=r2(g.amt+d.amt);g.n++;g.recs.push({r,d})}
+      if(d.from===me){const g=iOwe[d.to]=iOwe[d.to]||{amt:0,n:0,recs:[]};g.amt=r2(g.amt+d.amt);g.n++;g.recs.push({r,d});pay.coverOpen=r2(pay.coverOpen+d.amt)}}
+  }
+  const byD=(a,b)=>(a.r.date||'').localeCompare(b.r.date||'');
+  for(const k in owedToMe)owedToMe[k].recs.sort(byD);for(const k in iOwe)iOwe[k].recs.sort(byD);
+  return{mine,covered,total,pay,owedToMe,iOwe};
 }
 
 /* ---------- views ---------- */
@@ -383,10 +412,20 @@ function rowHTML(r){
   if(r.kind==='deposit'){const t=PEOPLE.reduce((s,p)=>s+(+r.amounts[p]||0),0);ic='入';title=r.note||'入公費';sub=PEOPLE.filter(p=>+r.amounts[p]).map(p=>`${p} ${fmt(r.amounts[p])}`).join(' / ');amt='+'+fmt(t)}
   if(r.kind==='fund'){ic=esc((r.cat||'其他')[0]);title=r.item;sub=r.cat||'';amt='-'+fmt(r.amount)}
   if(r.kind==='personal'){
-    const o=others(r);ic=SVG[r.pay||'cash'];title=r.item;
-    sub=o.length?`我 ${fmt((r.shares||{})[me]||0)}・`+o.map(p=>`${p} ${fmt(r.shares[p])}`).join('・'):`自己・${PAYN[r.pay||'cash']}`;
-    amt=fmt(r.amount);
-    if(o.length)tail=allSettled(r)?'<span class="done" title="已結清">✓</span>':'<span class="wait">待結清</span>';
+    const ow=ownerOf(r),pend=isPending(r),pd=paidOf(r),P=partOf(r),o=others(r);
+    const wallet=multiPaid(r)?'荷包：'+Object.keys(pd).filter(p=>+pd[p]>0).map(p=>`${p} ${fmt(pd[p])}`).join('／'):'';
+    const open=debts(r).some(d=>!isSet(r,d)&&(ow===me||d.from===me||d.to===me));
+    const tg=pend?'<span class="tbd">待分帳</span>':(open?'<span class="wait">未結</span>':'');
+    if(ow!==me){
+      const mp=+pd[me]||0;
+      const sub2=(wallet?esc(wallet):`<span class="n-${ow}">${ow}</span> 代墊`)+(r.photos&&r.photos.length?`・收據 ${r.photos.length} 張`:'');
+      return `<div class="row cov"><span class="ic">${mp?SVG[r.pay||'cash']:'代'}</span><span class="t"><span class="it">${esc(r.item)}</span><small>${sub2}</small></span><span class="f"></span><span class="amt">${pend?'—':fmt(shareOf(r,me))}${tg}</span></div>`;
+    }
+    ic=SVG[r.pay||'cash'];title=r.item;
+    const lab=p=>p===me?'我':p,val=p=>shareOf(r,p)>0?fmt(shareOf(r,p)):'?';
+    sub=o.length?P.map(p=>`${lab(p)} ${val(p)}`).join('・'):`自己・${PAYN[r.pay||'cash']}`;
+    if(wallet)sub+='・'+wallet;
+    amt=fmt(r.amount);tail=tg;
   }
   if(r.photos&&r.photos.length)sub+=`・收據 ${r.photos.length} 張`;else if(r.photosDeleted)sub+='・照片已刪除';
   return `<button class="row${r.kind==='deposit'?' inc':''}${r.id===justAdded?' print':''}" data-id="${r.id}"><span class="ic">${ic}</span><span class="t"><span class="it">${esc(title)}</span><small>${esc(sub)}</small></span><span class="f"></span><span class="amt">${amt}${tail}</span></button>`;
@@ -434,19 +473,21 @@ function render(){
     <div class="big">${fmt(s.total)}</div>
     <div class="kv"><span>≈ 台幣 TWD</span><span class="num">${twd(s.total).replace('≈ ','')||'—'}</span></div>
     <div class="kv"><span>${SVG.cash}現金</span><span class="num">${fmt(s.pay.cash)}</span></div>
-    <div class="kv"><span>${SVG.card}信用卡</span><span class="num">${fmt(s.pay.card)}</span></div>`;
+    <div class="kv"><span>${SVG.card}信用卡</span><span class="num">${fmt(s.pay.card)}</span></div>${s.pay.cover?`
+    <div class="kv"><span><span class="covi">代</span>被代墊${s.pay.coverOpen?`<small class="covn">未結 ${fmt(s.pay.coverOpen)}</small>`:''}</span><span class="num">${fmt(s.pay.cover)}</span></div>`:''}`;
   const ow=Object.keys(s.owedToMe),io=Object.keys(s.iOwe);
   let h='';
   if(ow.length||io.length){
     const md=x=>x?x.slice(5).replace('-','/'):'';
     h+=`<div class="iv"><span>要結清 TO SETTLE</span><span>${ow.length+io.length} 筆</span></div>`
       +ow.map(p=>{const g=s.owedToMe[p],ex=expanded.has('o:'+p);return `<div class="ivr"><button class="ivx" data-exp="o:${p}" aria-expanded="${ex}"><span class="n-${p}">${p}</span> → 我<span class="car">${ex?'▴':'▾'}</span></button><span class="f"></span><b class="num">${fmt(g.amt)}</b><button class="box" data-settle="${p}" aria-label="已收到 ${p} 全部的錢，結清"></button></div>`
-        +(ex?`<div class="ivsub">${g.recs.map(r=>`<div class="ivs"><span class="d">${md(r.date)}</span><span class="it2">${esc(r.item)}</span><span class="f"></span><span class="num">${fmt(r.shares[p])}</span><button class="box sm" data-settle1="${r.id}|${p}" aria-label="結清 ${esc(r.item)}"></button></div>`).join('')}</div>`:'')}).join('')
+        +(ex?`<div class="ivsub">${g.recs.map(({r,d})=>`<div class="ivs"><span class="d">${md(r.date)}</span><span class="it2">${esc(r.item)}</span><span class="f"></span><span class="num">${fmt(d.amt)}</span><button class="box sm" data-settle1="${r.id}|${d.key}" aria-label="結清 ${esc(r.item)}"></button></div>`).join('')}</div>`:'')}).join('')
       +io.map(p=>{const g=s.iOwe[p],ex=expanded.has('i:'+p);return `<div class="ivr"><button class="ivx" data-exp="i:${p}" aria-expanded="${ex}">我 → <span class="n-${p}">${p}</span><span class="car">${ex?'▴':'▾'}</span></button><span class="f"></span><b class="num">${fmt(g.amt)}</b><span class="box ro" title="由 ${p} 打勾">·</span></div>`
-        +(ex?`<div class="ivsub">${g.recs.map(r=>`<div class="ivs"><span class="d">${md(r.date)}</span><span class="it2">${esc(r.item)}</span><span class="f"></span><span class="num">${fmt(r.shares[me])}</span><span class="box sm ro">·</span></div>`).join('')}</div>`:'')}).join('');
+        +(ex?`<div class="ivsub">${g.recs.map(({r,d})=>`<div class="ivs"><span class="d">${md(r.date)}</span><span class="it2">${esc(r.item)}</span><span class="f"></span><span class="num">${fmt(d.amt)}</span><span class="box sm ro">·</span></div>`).join('')}</div>`:'')}).join('');
       ;
   }
-  h+=listHTML(s.mine)+(s.mine.length?`<div class="tot"><span>TOTAL 我的支出</span><span class="num">${fmt(s.total)}</span></div>`:'')+tail(`3FLOWERS ・ ${me} ・ ${T0.name}`);
+  const all=s.mine.concat(s.covered);
+  h+=listHTML(all)+(all.length?`<div class="tot"><span>TOTAL 我的支出</span><span class="num">${fmt(s.total)}</span></div>`:'')+tail(`3FLOWERS ・ ${me} ・ ${T0.name}`);
   $('view').innerHTML=h;
   fabSet(`<button class="btn main" data-new="personal">記個人帳</button>`);
 }
@@ -459,8 +500,9 @@ function open(kind,rec){
     r.trip=curT().id;
     if(kind==='deposit'){const d=SHARED.depositDefault||'';r.amounts={Piue:d,Hsuan:d,Chi:d}}
     if(kind==='fund')r.cat=CATS[0];
-    if(kind==='personal'){r.owner=me;r.part=[me];r.custom={};r.pay=lastPay;r.settled={}}
-  }else if(kind==='personal'){r.owner=ownerOf(r);r.part=PEOPLE.filter(p=>p in (r.shares||{}));r.custom={...r.shares};r.pay=r.pay||'cash';r.settled=r.settled||{}}
+    if(kind==='personal'){r.owner=me;r.part=[me];r.custom={};r.paidIn={};r.pay=lastPay;r.settled={};r.autoOwner=true}
+  }else if(kind==='personal'){r.owner=ownerOf(r);const P0=partOf(r);r.part=PEOPLE.filter(p=>P0.includes(p));r.custom={};for(const p of r.part)r.custom[p]=shareOf(r,p)>0?String(shareOf(r,p)):'';
+    const pd=paidOf(r);r.paidIn={};for(const p in pd)if(+pd[p]>0)r.paidIn[p]=String(pd[p]);r.pay=r.pay||'cash';r.settled={...(r.settled||{})};r.autoOwner=!(shareOf(r,r.owner)>0)}
   r.photos=r.photos||[];
   form={r,isNew:!rec,busy:0};drawForm();$('bg').classList.add('open');
 }
@@ -485,7 +527,7 @@ function drawForm(){
     $('sheet').innerHTML=h;return;
   }
   if(k==='fund')h+=`<div class="f topline"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">金額 AMOUNT（${c}）</label><input id="fAmt" class="num amtin" inputmode="decimal" value="${esc(r.amount)}" placeholder="0"></div></div>`;
-  else if(k==='personal')h+=`<div class="f topline"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${sumCus(r)||''}" placeholder="0" aria-label="總金額"></div></div>`;
+  else if(k==='personal')h+=`<div class="f topline"><div><label>日期 DATE</label><input id="fDate" type="date" value="${esc(r.date)}"></div><div><label style="text-align:right">總金額 TOTAL（${c}）</label><input id="fTotal" class="num amtin" inputmode="decimal" value="${formTotal(r)||''}" placeholder="0" aria-label="總金額">${isMultiForm(r)?'<div class="auto">＝ 荷包擔當加總</div>':''}</div></div>`;
   else h+=`<div class="f"><label>日期</label><input id="fDate" type="date" value="${esc(r.date)}"></div>`;
   if(k==='fund')h+=`<div class="f"><label>項目</label><input id="fItem" value="${esc(r.item)}" placeholder="例如：晚餐燒肉"></div>`;
   if(k==='personal')h+=`<div class="f"><label>項目・付款方式</label><div class="itemrow"><input id="fItem" value="${esc(r.item)}" placeholder="例如：藥妝店"><div class="pseg">${['cash','card'].map(p=>`<button type="button" class="${r.pay===p?'on':''}" data-pay="${p}" aria-pressed="${r.pay===p}">${SVG[p]}${p==='cash'?'現金':'刷卡'}</button>`).join('')}</div></div></div>`;
@@ -493,9 +535,11 @@ function drawForm(){
   if(k==='deposit')h+=`<div class="f"><label>每人放入多少（${c}）</label><div class="trio">${PEOPLE.map(p=>`<div><label>${p}</label><input class="num" inputmode="decimal" data-dep="${p}" value="${esc(r.amounts[p])}"></div>`).join('')}</div>
     <button type="button" class="chip" id="sameDep" style="margin-top:8px">三人一樣</button></div>`;
   if(k==='personal'){
+    const multi=isMultiForm(r),mp=multiPaidForm(r);
     h+=`<div class="f"><label>入坑夥伴</label>${chips('part',PEOPLE,r.part,true)}
-      ${r.part.length?`<div class="shares">${r.part.map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-cus="${p}" value="${esc(r.custom[p]??'')}" placeholder="0" aria-label="${p} 的金額">${p!==r.owner&&!isNew?`<button type="button" class="st ${r.settled[p]?'on':''}" data-st="${p}">${r.settled[p]?'已結清':'未結清'}</button>`:''}</div>`).join('')}</div>`:''}
+      ${r.part.length?`<div class="shares">${r.part.map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-cus="${p}" value="${esc(r.custom[p]??'')}" placeholder="0" aria-label="${p} 的金額">${multi?`<button type="button" class="plus" data-plus="${p}" aria-label="連加">＋</button>`:''}${p!==r.owner&&!isNew&&!mp?`<button type="button" class="st ${r.settled[p]?'on':''}" data-st="${p}">${r.settled[p]?'已結清':'未結清'}</button>`:''}</div>${multi?`<div class="expr" data-expr="${p}">${exprHint(r.custom[p])}</div>`:''}`).join('')}</div>`:''}
 </div>`;
+    if(multi)h+=`<div class="f"><label>荷包擔當</label><div class="shares">${payersOf(r).map(p=>`<div class="share"><span class="n-${p}">${p}</span><span class="lead"></span><input class="num" inputmode="decimal" data-paid="${p}" value="${esc(r.paidIn[p]??'')}" placeholder="0" aria-label="${p} 付了多少"></div>`).join('')}</div></div>`;
   }
   if(k==='fund'||k==='personal')h+=`<div class="f"><label>收據照片</label><div class="photos">${r.photos.map((p,i)=>`<div class="ph"><img src="${esc(p.url)}" alt="收據 ${i+1}" data-view="${i}"><button type="button" class="rm" data-rm="${i}" aria-label="移除照片">×</button></div>`).join('')}${form.busy?'<div class="ph up">上傳中…</div>':''}${(()=>{const n=k=>r.photos.filter(p=>(p.src||'lib')===k).length+(form.busyK||[]).filter(x=>x===k).length;return (n('cam')<1?`<button type="button" class="addph" data-pick="cam">${SVG.cam}拍照</button>`:'')+(n('lib')<2?`<button type="button" class="addph" data-pick="lib">${SVG.img}新增照片</button>`:'')})()}</div>
     ${form.ocr?`<div class="hint ocr">${esc(form.ocr)}</div>`:''}
@@ -514,6 +558,7 @@ function grab(){
   if(v('fRate')!==undefined)r.rate=v('fRate');
   document.querySelectorAll('[data-dep]').forEach(i=>r.amounts[i.dataset.dep]=i.value.trim());
   document.querySelectorAll('[data-cus]').forEach(i=>{r.custom[i.dataset.cus]=i.value.trim()});
+  document.querySelectorAll('[data-paid]').forEach(i=>{r.paidIn[i.dataset.paid]=i.value.trim()});
 }
 function setRow(n,v,sub,attr=''){return `<div class="set"${attr}><span class="n">${n}${sub?`<small>${sub}</small>`:''}</span><span class="f"></span><span class="v">${v}</span></div>`}
 function settingsHTML(r){
@@ -538,7 +583,7 @@ function settleData(){
   for(const r of TR){
     if(r.kind==='deposit')for(const p of PEOPLE){dep[p]+=+r.amounts[p]||0;inSum+=+r.amounts[p]||0}
     if(r.kind==='fund')out+=+r.amount||0;
-    if(r.kind==='personal'){const o=ownerOf(r);per[o]+=+(r.shares||{})[o]||0;for(const p of others(r))if(!(r.settled||{})[p]){const k=p+'→'+o;owe[k]=(owe[k]||0)+(+r.shares[p]||0)}}
+    if(r.kind==='personal'&&!isPending(r)){for(const p of PEOPLE)per[p]+=shareOf(r,p);for(const d of debts(r))if(!isSet(r,d)){const k=d.from+'→'+d.to;owe[k]=r2((owe[k]||0)+d.amt)}}
   }
   const each=out/3,refund={},total={};for(const p of PEOPLE){refund[p]=r2(dep[p]-each);total[p]=r2(each+per[p])}
   return{inSum,out,left:inSum-out,dep,refund,per,owe,total,from:dates[0],to:dates[dates.length-1]};
@@ -643,7 +688,7 @@ function exportTSV(tid){
   const rows=(tid?recs.filter(x=>recTrip(x)===tid):tripRecs()).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0)).map(r=>{
     if(r.kind==='deposit')return [r.date,'入公費',r.note||'入公費','','三人',PEOPLE.reduce((s,p)=>s+(+r.amounts[p]||0),0),...PEOPLE.map(p=>+r.amounts[p]||0),''];
     if(r.kind==='fund')return [r.date,'公費支出',r.item,r.cat||'','公費',r.amount,'','','',''];
-    return [r.date,'個人帳',r.item,PAYN[r.pay||'cash'],ownerOf(r),r.amount,...PEOPLE.map(p=>(r.shares||{})[p]||''),others(r).map(p=>(r.settled||{})[p]?p:'').filter(Boolean).join('、')];
+    return [r.date,'個人帳',r.item,PAYN[r.pay||'cash'],ownerOf(r),r.amount,...PEOPLE.map(p=>(r.shares||{})[p]||''),isPending(r)?'待分帳':debts(r).filter(d=>isSet(r,d)).map(d=>d.from+'→'+d.to).join('、')];
   });
   return [H,...rows].map(r=>r.map(x=>String(x??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
 }
@@ -654,7 +699,16 @@ async function copyText(txt,msg){
 }
 function grabShared(){if(form&&form.r.kind==='settings'&&form.r.view==='main'){const a=$('fDepDef'),b=$('fShop');if(a)form.r.depositDefault=a.value.trim();if(b)form.r.shop=b.value.trim()}}
 function grabCats(){if(form&&form.r.kind==='settings')document.querySelectorAll('[data-cat]').forEach(i=>form.r.cats[+i.dataset.cat]=i.value)}
-function sumCus(r){return r2((r.part||[]).reduce((s,p)=>s+(+((r.custom||{})[p])||0),0))}
+const isMultiForm=r=>(r.part||[]).some(p=>p!==r.owner);
+const payersOf=r=>PEOPLE.filter(p=>(r.part||[]).includes(p)||p===r.owner);
+const sumPaid=r=>r2(payersOf(r).reduce((a,p)=>a+evalExpr((r.paidIn||{})[p]),0));
+const multiPaidForm=r=>Object.keys(r.paidIn||{}).some(p=>p!==r.owner&&evalExpr(r.paidIn[p])>0);
+const formTotal=r=>isMultiForm(r)?sumPaid(r):r2(evalExpr((r.custom||{})[r.owner]));
+const numOut=n=>n?String(r2(n)):'';
+const exprHint=v=>String(v||'').includes('+')?`＝ ${fmt(evalExpr(v))}`:'';
+function autoOwnerFill(){const r=form.r,o=r.owner;if(!r.autoOwner||!r.part.includes(o))return;const oth=r.part.filter(p=>p!==o);
+  if(!oth.length||!oth.every(p=>evalExpr(r.custom[p])>0))return;const v=r2(sumPaid(r)-oth.reduce((a,p)=>a+evalExpr(r.custom[p]),0));
+  if(v>0){r.custom[o]=String(v);const el=document.querySelector(`[data-cus="${o}"]`);if(el)el.value=r.custom[o];const e=document.querySelector(`[data-expr="${o}"]`);if(e)e.textContent=''}}
 
 /* ---------- photos ---------- */
 function shrink(file,max){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
@@ -688,7 +742,8 @@ async function readReceipt(blob,f){
     if(form!==f)return;grab();const r=f.r;const amt=+(v&&v.amount);
     if(amt>0){
       if(r.kind==='fund'){if(!(+r.amount))r.amount=String(amt)}
-      else{if(!r.part.includes(r.owner))r.part=PEOPLE.filter(p=>r.part.includes(p)||p===r.owner);if(!(+r.custom[r.owner]))r.custom[r.owner]=String(amt)}
+      else if(isMultiForm(r)){if(!(sumPaid(r)>0))r.paidIn[r.owner]=String(amt)}
+      else{if(!r.part.includes(r.owner))r.part=PEOPLE.filter(p=>r.part.includes(p)||p===r.owner);if(!(evalExpr(r.custom[r.owner])>0))r.custom[r.owner]=String(amt)}
       const cur=v.currency&&String(v.currency).toUpperCase();
       f.ocr=`已從收據辨識出金額 ${fmt(amt)}${cur&&cur!==settings.currency?`（收據看起來是 ${cur}，目前幣別是 ${settings.currency}，請確認）`:''}，可以自行修改`;
     }else f.ocr='收據上找不到總金額，請手動輸入';
@@ -708,19 +763,28 @@ function save(){
   if(r.kind==='fund'){const amt=+r.amount;if(!r.item)return err('請輸入項目');if(!(amt>0))return err('請輸入金額');putRec({id:r.id,kind:'fund',item:r.item,amount:amt,cat:r.cat,photos:r.photos,date:r.date,ts:r.ts,trip:r.trip||curT().id})}
   if(r.kind==='personal'){
     if(!r.item)return err('請輸入項目');
-    const sh={};for(const p of r.part){const v=+r.custom[p]||0;if(v>0)sh[p]=v}
-    const amt=r2(Object.values(sh).reduce((a,b)=>a+b,0));if(!(amt>0))return err('請輸入金額');
-    const st={};for(const p in sh)if(p!==r.owner&&r.settled[p])st[p]=true;
-    lastPay=r.pay;savePrefs();
-    putRec({id:r.id,kind:'personal',owner:r.owner,item:r.item,amount:amt,shares:sh,pay:r.pay,settled:st,photos:r.photos,date:r.date,ts:r.ts,trip:r.trip||curT().id});
+    const o=r.owner,P=r.part.length?r.part:[o],multi=P.some(p=>p!==o);
+    const sh={};for(const p of P){const v=r2(evalExpr(r.custom[p]));if(v>0)sh[p]=v}
+    let amt,paid=null;
+    if(multi){paid={};for(const p of PEOPLE.filter(p=>P.includes(p)||p===o)){const v=r2(evalExpr(r.paidIn[p]));if(v>0)paid[p]=v}
+      amt=r2(Object.values(paid).reduce((a,b)=>a+b,0));if(!(amt>0))return err('請在「荷包擔當」填入誰付了多少');
+      if(Object.keys(paid).length===1&&paid[o])paid=null}
+    else{amt=sh[o]||0;if(!(amt>0))return err('請輸入金額')}
+    const pend=multi&&P.some(p=>!sh[p]);
+    if(!pend){const ss=r2(Object.values(sh).reduce((a,b)=>a+b,0)),k=ss+'/'+amt;
+      if(Math.abs(ss-amt)>0.009&&form.warned!==k){form.warned=k;return err(`入坑夥伴加起來是 ${fmt(ss)}，荷包擔當是 ${fmt(amt)}，兩邊不一樣。確定沒問題就再按一次儲存。`)}}
+    const rec={id:r.id,kind:'personal',owner:o,item:r.item,amount:amt,shares:sh,part:P,pay:r.pay,settled:{},photos:r.photos,date:r.date,ts:r.ts,trip:r.trip||curT().id};
+    if(paid)rec.paid=paid;
+    for(const d of debts(rec))if(r.settled[d.key])rec.settled[d.key]=true;
+    lastPay=r.pay;savePrefs();putRec(rec);
   }
   close();
 }
 function close(){$('bg').classList.remove('open');form=null}
-function settleOne(id,p){const r=recs.find(x=>x.id===id);if(r)putRec({...r,owner:ownerOf(r),settled:{...(r.settled||{}),[p]:true}})}
+function settleOne(id,key){const r=recs.find(x=>x.id===id);if(r)putRec({...r,owner:ownerOf(r),settled:{...(r.settled||{}),[key]:true}})}
 function settleAll(p){
-  for(const r of tripRecs())if(r.kind==='personal'&&ownerOf(r)===me&&(r.shares||{})[p]&&p!==me&&!(r.settled||{})[p])
-    putRec({...r,owner:ownerOf(r),settled:{...(r.settled||{}),[p]:true}});
+  for(const r of tripRecs())if(r.kind==='personal'){const ks=debts(r).filter(d=>d.to===me&&d.from===p&&!isSet(r,d)).map(d=>d.key);
+    if(ks.length){const st={...(r.settled||{})};ks.forEach(k=>st[k]=true);putRec({...r,owner:ownerOf(r),settled:st})}}
 }
 
 /* ---------- events ---------- */
@@ -761,13 +825,17 @@ document.addEventListener('click',e=>{
   if(t.dataset.id){const r=recs.find(x=>x.id===t.dataset.id);if(r)open(r.kind,r);return}
   if(!form)return;
   if(t.dataset.chip){grab();const n=t.dataset.chip,v=t.dataset.v,r=form.r;
-    if(n==='part'){r.part=r.part.includes(v)?r.part.filter(x=>x!==v):PEOPLE.filter(p=>r.part.includes(p)||p===v)}
+    if(n==='part'){const before=formTotal(r),was=isMultiForm(r);r.part=r.part.includes(v)?r.part.filter(x=>x!==v):PEOPLE.filter(p=>r.part.includes(p)||p===v);
+      const now=isMultiForm(r);
+      if(now&&!was){if(!payersOf(r).some(p=>evalExpr(r.paidIn[p])>0))r.paidIn[r.owner]=numOut(before);if(r.part.includes(r.owner)&&r2(evalExpr(r.custom[r.owner]))===before){r.custom[r.owner]='';r.autoOwner=true}}
+      if(!now&&was){r.custom[r.owner]=numOut(before);r.paidIn={}}}
     else r[n]=v;
     drawForm();
     if(n==='part'&&r.part.includes(v)){const i=document.querySelector(`[data-cus="${v}"]`);if(i)i.focus()}
     return}
   if(t.dataset.cur){grab();const x=RATES.find(z=>z[0]===t.dataset.cur);form.r.currency=x[0];form.r.rate=x[2];drawForm();return}
   if(t.dataset.pay){grab();form.r.pay=t.dataset.pay;drawForm();return}
+  if(t.dataset.plus){const p=t.dataset.plus,i=document.querySelector(`[data-cus="${p}"]`);if(i){i.value=i.value.replace(/\+\s*$/,'')+(i.value.trim()?'+':'');i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}grab();if(p===form.r.owner)form.r.autoOwner=false}return}
   if(t.dataset.st){grab();const p=t.dataset.st;form.r.settled[p]=!form.r.settled[p];drawForm();return}
   if(t.dataset.pick){$(t.dataset.pick==='cam'?'camIn':'libIn').click();return}
   if(t.dataset.rm){grab();form.r.photos.splice(+t.dataset.rm,1);drawForm();return}
@@ -778,18 +846,17 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(!form)return;const t=e.target;
-  if(t.dataset.cus!==undefined){grab();const r=form.r;
-    if(form.totalLocked&&t.dataset.cus!==r.owner&&r.part.includes(r.owner)){
-      const tot=+($('fTotal').value)||0;const os=r.part.filter(p=>p!==r.owner).reduce((a,p)=>a+(+r.custom[p]||0),0);
-      const mine=Math.max(0,r2(tot-os));r.custom[r.owner]=mine?String(mine):'';const oi=document.querySelector(`[data-cus="${r.owner}"]`);if(oi)oi.value=r.custom[r.owner];
-    }else{form.totalLocked=false;$('fTotal').value=sumCus(r)||''}
+  if(t.dataset.cus!==undefined){grab();const r=form.r,p=t.dataset.cus;
+    const e=document.querySelector(`[data-expr="${p}"]`);if(e)e.textContent=exprHint(r.custom[p]);
+    if(!isMultiForm(r)){$('fTotal').value=numOut(evalExpr(r.custom[r.owner]));return}
+    if(p===r.owner)r.autoOwner=false;else autoOwnerFill();
     return}
-  if(t.id==='fTotal'&&form.r.kind==='personal'){
-    const r=form.r;grab();form.totalLocked=true;
-    if(!r.part.includes(r.owner)){r.part=PEOPLE.filter(p=>r.part.includes(p)||p===r.owner);drawForm();$('fTotal').focus();const el=$('fTotal');el.value=t.value;}
-    const tot=+($('fTotal').value)||0;const othersSum=r.part.filter(p=>p!==r.owner).reduce((a,p)=>a+(+r.custom[p]||0),0);
-    const mine=Math.max(0,r2(tot-othersSum));r.custom[r.owner]=mine?String(mine):'';
-    const oi=document.querySelector(`[data-cus="${r.owner}"]`);if(oi)oi.value=r.custom[r.owner];
+  if(t.dataset.paid!==undefined){grab();$('fTotal').value=numOut(sumPaid(form.r));autoOwnerFill();return}
+  if(t.id==='fTotal'&&form.r.kind==='personal'){const r=form.r;grab();
+    if(isMultiForm(r)){const o=r.owner,tot=evalExpr(t.value),oth=payersOf(r).filter(p=>p!==o).reduce((a,p)=>a+evalExpr(r.paidIn[p]),0),v=Math.max(0,r2(tot-oth));
+      r.paidIn[o]=numOut(v);const el=document.querySelector(`[data-paid="${o}"]`);if(el)el.value=r.paidIn[o];autoOwnerFill()}
+    else{if(!r.part.includes(r.owner)){r.part=[r.owner];r.custom[r.owner]=t.value;drawForm();const el=$('fTotal');el.focus();el.value=t.value;return}
+      r.custom[r.owner]=t.value;const oi=document.querySelector(`[data-cus="${r.owner}"]`);if(oi)oi.value=t.value}
   }
 });
 document.addEventListener('change',e=>{const i=e.target;if((i.id==='camIn'||i.id==='libIn')&&i.files){const src=i.id==='camIn'?'cam':'lib';const fs=[...i.files];i.value='';fs.slice(0,src==='cam'?1:2).forEach(f=>addPhoto(f,src))}});
@@ -802,15 +869,14 @@ window.__appInit=init;
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,signOut,signInWithCredential} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,GoogleAuthProvider,signOut,signInWithCredential} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,setDoc,deleteDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const CONFIG={apiKey:"AIzaSyBpcBJLW5XnD6TSlvvGi24Ohb3fDV1tKMs",authDomain:"three-flowers-1dc9e.firebaseapp.com",projectId:"three-flowers-1dc9e",storageBucket:"three-flowers-1dc9e.firebasestorage.app",messagingSenderId:"418174795776",appId:"1:418174795776:web:e93b6bc4fa58cbd7f658e5"};
 const MEMBERS={"piuelin08@gmail.com":"Piue","yihsuan573@gmail.com":"Hsuan","chi520525@gmail.com":"Chi"};
 const GCLIENT='418174795776-23geli6ffgfh0nutr1ome1e95r6isvlm.apps.googleusercontent.com';
 const $=id=>document.getElementById(id);
 try{$('lav').innerHTML=['Piue','Hsuan','Chi'].map(p=>`<img src="${window.__AV[p]}" alt="${p}">`).join('')}catch(e){}
-const app=initializeApp(CONFIG),auth=getAuth(app),provider=new GoogleAuthProvider();
-provider.setCustomParameters({prompt:'select_account'});
+const app=initializeApp(CONFIG),auth=getAuth(app);
 let fs;
 try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),ignoreUndefinedProperties:true})}
 catch(e){fs=initializeFirestore(app,{ignoreUndefinedProperties:true})}
@@ -827,17 +893,7 @@ const hp=new URLSearchParams(location.hash.slice(1));
 if(hp.get('id_token')||hp.get('error')){history.replaceState(null,'',REDIR);
   if(hp.get('id_token')){$('lmsg').textContent='登入中…';signInWithCredential(auth,GoogleAuthProvider.credential(hp.get('id_token'))).then(()=>{$('lmsg').textContent=''}).catch(e=>{$('lmsg').textContent='登入失敗：'+(e.code||e.message)})}
   else $('lmsg').textContent='登入失敗：'+hp.get('error');}
-const MSG={'auth/unauthorized-domain':'這個網址還沒加進 Firebase 的「授權網域」。','auth/network-request-failed':'網路連不上，請確認網路後再試一次。'};
-$('lbtn').onclick=async()=>{if(GCLIENT){goGoogle();return}
-  $('lmsg').textContent='';
-  try{await signInWithPopup(auth,provider)}
-  catch(e){
-    if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
-    if(e.code==='auth/popup-blocked'){$('lmsg').textContent='登入視窗被擋住了：請到 iPhone 設定 → App → Safari，關掉「阻擋彈出式視窗」再試一次。';return}
-    $('lmsg').textContent=MSG[e.code]||('登入失敗：'+(e.code||e.message));
-  }
-};
-getRedirectResult(auth).catch(e=>{$('lmsg').textContent=MSG[e.code]||('登入失敗：'+(e.code||e.message))});
+$('lbtn').onclick=()=>goGoogle();
 let started=false;
 onAuthStateChanged(auth,u=>{
   if(!u){if(started){location.reload();return}show();return}
